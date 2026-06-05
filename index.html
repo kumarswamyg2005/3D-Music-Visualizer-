@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Music Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { overflow: hidden; background: #000; font-family: 'Orbitron', sans-serif; color: #fff; }
+#cvs { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+#dz { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; z-index: 100; background: rgba(0,0,0,0.92); cursor: pointer; }
+.dz-b { width: 400px; height: 400px; border: 3px dashed #0f8; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: pg 2.5s ease-in-out infinite; background: radial-gradient(circle at center, rgba(0,255,136,0.05) 0%, transparent 70%); }
+@keyframes pg { 0%, 100% { box-shadow: 0 0 30px rgba(0,255,136,0.2), inset 0 0 30px rgba(0,255,136,0.05); } 50% { box-shadow: 0 0 60px rgba(0,255,136,0.5), inset 0 0 50px rgba(0,255,136,0.1); } }
+.dz-i { font-size: 80px; margin-bottom: 20px; filter: drop-shadow(0 0 20px rgba(0,255,136,0.6)); }
+.dz-t { font-size: 28px; letter-spacing: 10px; font-weight: 900; text-align: center; text-shadow: 0 0 30px rgba(0,255,136,0.3); }
+.dz-s { font-size: 12px; letter-spacing: 4px; color: #0f8; margin-top: 15px; opacity: 0.6; }
+#fi { display: none; }
+#tn { position: fixed; top: 18px; left: 18px; font-size: 15px; letter-spacing: 3px; color: #0f8; z-index: 50; opacity: 0; text-shadow: 0 0 15px rgba(0,255,136,0.6); pointer-events: none; }
+#tc { position: fixed; top: 18px; right: 18px; z-index: 50; opacity: 0; pointer-events: all; display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.4); padding: 8px 14px; border-radius: 10px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+.tb { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; transition: all 0.3s; font-size: 12px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); color: #fff; padding: 0; font-family: 'Orbitron', sans-serif; }
+.tb:hover { transform: scale(1.15); border-color: #0f8; box-shadow: 0 0 10px rgba(0,255,136,0.4); }
+.tb.on { border-color: #0f8; box-shadow: 0 0 10px rgba(0,255,136,0.5); }
+.sb { width: 32px; height: 32px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; transition: all 0.3s; font-size: 10px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); color: #fff; padding: 0; font-family: 'Orbitron', sans-serif; font-weight: 700; }
+.sb:hover { transform: scale(1.15); border-color: #0f8; box-shadow: 0 0 10px rgba(0,255,136,0.4); }
+.sb.on { border-color: #0f8; box-shadow: 0 0 10px rgba(0,255,136,0.5); }
+.dv { width: 1px; height: 22px; background: rgba(255,255,255,0.15); }
+#rb { padding: 8px 16px; border: 1px solid #0f8; background: rgba(0,0,0,0.4); color: #0f8; font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 2px; cursor: pointer; transition: all 0.3s; backdrop-filter: blur(10px); border-radius: 4px; }
+#rb:hover { background: rgba(0,255,136,0.2); box-shadow: 0 0 15px rgba(0,255,136,0.4); }
+.cc { position: fixed; bottom: 65px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 20px; pointer-events: all; z-index: 50; }
+#pp { width: 52px; height: 52px; border: 2px solid #0f8; border-radius: 50%; background: rgba(0,0,0,0.5); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; backdrop-filter: blur(10px); }
+#pp:hover { background: rgba(0,255,136,0.2); box-shadow: 0 0 20px rgba(0,255,136,0.5); transform: scale(1.1); }
+.wi { display: flex; gap: 3px; align-items: center; height: 20px; }
+.wb { width: 3px; background: #0f8; border-radius: 2px; animation: wa 0.8s ease-in-out infinite; }
+.wb:nth-child(1) { height: 8px; animation-delay: 0s; }
+.wb:nth-child(2) { height: 14px; animation-delay: 0.1s; }
+.wb:nth-child(3) { height: 20px; animation-delay: 0.2s; }
+.wb:nth-child(4) { height: 14px; animation-delay: 0.3s; }
+.wb:nth-child(5) { height: 8px; animation-delay: 0.4s; }
+@keyframes wa { 0%, 100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+.paused .wb { animation-play-state: paused; height: 10px !important; }
+#vc { display: flex; align-items: center; gap: 8px; }
+#vs { width: 90px; height: 4px; -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.15); border-radius: 2px; outline: none; }
+#vs::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #0f8; cursor: pointer; box-shadow: 0 0 10px rgba(0,255,136,0.6); }
+.vl { font-size: 10px; letter-spacing: 2px; color: #0f8; }
+#fc { position: fixed; bottom: 32px; left: 0; width: 100%; height: 26px; z-index: 40; opacity: 0; }
+#pc { position: fixed; bottom: 0; left: 0; width: 100%; height: 4px; background: rgba(255,255,255,0.08); z-index: 50; opacity: 0; }
+#pb { height: 100%; width: 0%; background: #0f8; box-shadow: 0 0 10px rgba(0,255,136,0.6); transition: width 0.1s linear; }
+#uo { position: fixed; bottom: 0; left: 0; width: 100%; z-index: 50; pointer-events: none; opacity: 0; }
+.dh { position: fixed; bottom: 115px; left: 50%; transform: translateX(-50%); color: rgba(0,255,136,0.35); font-size: 10px; letter-spacing: 3px; z-index: 50; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="cvs"></div>
+<div id="dz">
+    <div class="dz-b">
+        <div class="dz-i">&#9835;</div>
+        <div class="dz-t">DROP YOUR TRACK</div>
+        <div class="dz-s">OR CLICK TO BROWSE</div>
+    </div>
+</div>
+<input type="file" id="fi" accept="audio/mp3,audio/mpeg,audio/*">
+<div id="tn"></div>
+
+<div id="tc">
+    <button class="tb on" data-t="void" title="Void">V</button>
+    <button class="tb" data-t="space" title="Space">S</button>
+    <button class="tb" data-t="cyber" title="Cyber">C</button>
+    <button class="tb" data-t="matrix" title="Matrix">M</button>
+    <button class="tb" data-t="aurora" title="Aurora">A</button>
+    <div class="dv"></div>
+    <button class="sb on" data-s="sph" title="Sphere">SP</button>
+    <button class="sb" data-s="cube" title="Cube">CU</button>
+    <button class="sb" data-s="tor" title="Torus">TO</button>
+    <button class="sb" data-s="oct" title="Octa">OC</button>
+    <button class="sb" data-s="dod" title="Dodeca">DO</button>
+    <button class="sb" data-s="tk" title="TorusKnot">TK</button>
+    <div class="dv"></div>
+    <button id="rb">NEW TRACK</button>
+</div>
+
+<div class="dh">DROP A NEW TRACK ANYTIME</div>
+<div id="uo">
+    <div class="cc">
+        <button id="pp" class="paused">
+            <div class="wi">
+                <div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div>
+            </div>
+        </button>
+        <div id="vc">
+            <span class="vl">VOL</span>
+            <input type="range" id="vs" min="0" max="100" value="70">
+        </div>
+    </div>
+</div>
+<canvas id="fc"></canvas>
+<div id="pc"><div id="pb"></div></div>
+
+<script>
+let scene, camera, renderer, composer, controls;
+let audioCtx, analyser, sourceNode, audioBuffer, gainNode;
+let dataArray, waveformArray;
+let isPlaying = false, startTime = 0, pauseTime = 0;
+let bars = [], mainShape, glowShape, waveLine, waveLine2;
+let particles, particleData = [];
+let beatHistory = [];
+let gridHelper, starField;
+let animId;
+let trackName = '';
+let currentTheme = 'void';
+let currentShape = 'sph';
+let trailPts;
+let elapsed = 0;
+
+const themes = {
+    void: { bg: 0x000000, accent: '#00FF88', grid: 0x00FF88, barEmissive: 0.4, fog: null, starColor: 0x00FF88 },
+    space: { bg: 0x050510, accent: '#8844FF', grid: 0x4444AA, barEmissive: 0.5, fog: { color: 0x050510, near: 10, far: 50 }, starColor: 0xAAAADD },
+    cyber: { bg: 0x0A0014, accent: '#FF00AA', grid: 0xFF00AA, barEmissive: 0.6, fog: { color: 0x0A0014, near: 8, far: 40 }, starColor: 0xFF44AA },
+    matrix: { bg: 0x001100, accent: '#00FF00', grid: 0x00AA00, barEmissive: 0.5, fog: { color: 0x001100, near: 10, far: 50 }, starColor: 0x00FF00 },
+    aurora: { bg: 0x001122, accent: '#00DDFF', grid: 0x0088AA, barEmissive: 0.5, fog: { color: 0x001122, near: 10, far: 50 }, starColor: 0x44DDFF }
+};
+
+const shapeDefs = {
+    sph: { make: () => new THREE.IcosahedronGeometry(1.5, 4), glowScale: 1.08 },
+    cube: { make: () => new THREE.BoxGeometry(2, 2, 2, 10, 10, 10), glowScale: 1.15 },
+    tor: { make: () => new THREE.TorusGeometry(1.2, 0.45, 20, 80), glowScale: 1.15 },
+    oct: { make: () => new THREE.OctahedronGeometry(1.7, 3), glowScale: 1.1 },
+    dod: { make: () => new THREE.DodecahedronGeometry(1.5, 2), glowScale: 1.08 },
+    tk: { make: () => new THREE.TorusKnotGeometry(0.9, 0.3, 100, 16), glowScale: 1.15 }
+};
+
+const particleColors = [
+    new THREE.Color('#00FF88'), new THREE.Color('#FF6B35'),
+    new THREE.Color('#FFE500'), new THREE.Color('#FF2D78'),
+    new THREE.Color('#00DDFF'), new THREE.Color('#FF00FF')
+];
+
+const dz = document.getElementById('dz');
+const fi = document.getElementById('fi');
+const tne = document.getElementById('tn');
+const pp = document.getElementById('pp');
+const vs = document.getElementById('vs');
+const fc = document.getElementById('fc');
+const pb = document.getElementById('pb');
+const pc = document.getElementById('pc');
+const rb = document.getElementById('rb');
+const uo = document.getElementById('uo');
+const tc = document.getElementById('tc');
+const dh = document.querySelector('.dh');
+const fx = fc.getContext('2d');
+
+const vertShader = `
+uniform float uTime;
+uniform float uAudio;
+uniform float uDistort;
+varying vec3 vNormal;
+varying vec3 vPos;
+varying float vAudio;
+void main() {
+    vNormal = normalize(normalMatrix * normal);
+    vPos = position;
+    vAudio = uAudio;
+    float noise = sin(position.x * 3.0 + uTime) * cos(position.y * 3.0 + uTime) * sin(position.z * 3.0 + uTime);
+    float displacement = noise * (1.0 + uAudio * 2.0) * uDistort;
+    vec3 newPos = position + normal * displacement;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(newPos, 1.0);
+}`;
+
+const fragShader = `
+uniform float uTime;
+uniform float uAudio;
+uniform vec3 uColor;
+varying vec3 vNormal;
+varying vec3 vPos;
+varying float vAudio;
+void main() {
+    vec3 viewDir = normalize(cameraPosition - vPos);
+    float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 3.0);
+    float pulse = sin(uTime * 2.0) * 0.1 + 0.9;
+    float audioPulse = 1.0 + vAudio * 1.5;
+    vec3 glow = uColor * fresnel * audioPulse * pulse;
+    float alpha = fresnel * 0.9 + vAudio * 0.2;
+    gl_FragColor = vec4(glow, alpha);
+}`;
+
+const glowVert = `
+uniform float uTime;
+uniform float uAudio;
+varying vec3 vNormal;
+varying float vAudio;
+void main() {
+    vNormal = normalize(normalMatrix * normal);
+    vAudio = uAudio;
+    vec3 pos = position * (1.0 + uAudio * 0.2);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}`;
+
+const glowFrag = `
+uniform float uTime;
+uniform float uAudio;
+uniform vec3 uColor;
+varying vec3 vNormal;
+varying float vAudio;
+void main() {
+    vec3 viewDir = normalize(cameraPosition - vNormal);
+    float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 2.0);
+    float pulse = sin(uTime * 1.5) * 0.15 + 0.85;
+    vec3 glow = uColor * fresnel * pulse * (1.0 + vAudio * 0.5);
+    gl_FragColor = vec4(glow, fresnel * 0.35 * (1.0 + vAudio * 0.3));
+}`;
+
+function initScene() {
+    const container = document.getElementById('cvs');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(themes[currentTheme].bg);
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 2, 20);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    container.appendChild(renderer.domElement);
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.5;
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    const pl = new THREE.PointLight(0xffffff, 1.5, 100);
+    pl.position.set(0, 5, 0);
+    scene.add(pl);
+    scene.add(new THREE.AmbientLight(0x222222));
+    makeGrid();
+    makeStars();
+    makeBars();
+    makeShape();
+    makeWaves();
+    makeParticles();
+    makeTrail();
+    setupPostProcess();
+    window.addEventListener('resize', onResize);
+}
+
+function setupPostProcess() {
+    composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.1);
+    composer.addPass(bloom);
+}
+
+function makeGrid() {
+    if (gridHelper) scene.remove(gridHelper);
+    gridHelper = new THREE.GridHelper(30, 30, themes[currentTheme].grid, themes[currentTheme].grid);
+    gridHelper.material.opacity = 0.08;
+    gridHelper.material.transparent = true;
+    gridHelper.position.y = -3;
+    scene.add(gridHelper);
+}
+
+function makeStars() {
+    if (starField) scene.remove(starField);
+    const count = 2000;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+        const r = 20 + Math.random() * 60;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        pos[i * 3 + 2] = r * Math.cos(phi);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    starField = new THREE.Points(geo, new THREE.PointsMaterial({
+        color: themes[currentTheme].starColor, size: 0.08, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending
+    }));
+    scene.add(starField);
+}
+
+function makeBars() {
+    bars.forEach(b => scene.remove(b));
+    bars = [];
+    const radius = 3.5;
+    for (let i = 0; i < 128; i++) {
+        const angle = (i / 128) * Math.PI * 2;
+        const geo = new THREE.BoxGeometry(0.1, 1, 0.1);
+        const color = new THREE.Color().setHSL(i / 128, 1, 0.5);
+        const mat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: themes[currentTheme].barEmissive });
+        const bar = new THREE.Mesh(geo, mat);
+        bar.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        bar.rotation.y = -angle;
+        bar.scale.y = 0.1;
+        scene.add(bar);
+        bars.push(bar);
+    }
+}
+
+function makeShape() {
+    if (mainShape) { scene.remove(mainShape); mainShape.geometry.dispose(); mainShape.material.dispose(); }
+    if (glowShape) { scene.remove(glowShape); glowShape.geometry.dispose(); glowShape.material.dispose(); }
+    const accent = new THREE.Color(themes[currentTheme].accent);
+    const def = shapeDefs[currentShape];
+    const outerGeo = def.make();
+    const outerMat = new THREE.ShaderMaterial({
+        vertexShader: vertShader, fragmentShader: fragShader,
+        uniforms: { uTime: { value: 0 }, uAudio: { value: 0 }, uDistort: { value: 0.25 }, uColor: { value: accent } },
+        transparent: true, wireframe: true, blending: THREE.AdditiveBlending
+    });
+    mainShape = new THREE.Mesh(outerGeo, outerMat);
+    scene.add(mainShape);
+    const glowGeo = def.make();
+    const glowMat = new THREE.ShaderMaterial({
+        vertexShader: glowVert, fragmentShader: glowFrag,
+        uniforms: { uTime: { value: 0 }, uAudio: { value: 0 }, uColor: { value: accent } },
+        transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    glowShape = new THREE.Mesh(glowGeo, glowMat);
+    glowShape.scale.setScalar(def.glowScale);
+    scene.add(glowShape);
+}
+
+function makeWaves() {
+    if (waveLine) scene.remove(waveLine);
+    if (waveLine2) scene.remove(waveLine2);
+    const mkRing = (r, c) => {
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(128 * 3);
+        for (let i = 0; i < 128; i++) {
+            const a = (i / 128) * Math.PI * 2;
+            pos[i * 3] = Math.cos(a) * r;
+            pos[i * 3 + 1] = 0;
+            pos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        return new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.5 }));
+    };
+    waveLine = mkRing(2.2, themes[currentTheme].accent);
+    waveLine2 = mkRing(2.5, themes[currentTheme].accent);
+    waveLine2.material.opacity = 0.25;
+    scene.add(waveLine);
+    scene.add(waveLine2);
+}
+
+function makeParticles() {
+    if (particles) scene.remove(particles);
+    const count = 500;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const colors = new Float32Array(count * 3);
+    particleData = [];
+    for (let i = 0; i < count; i++) {
+        pos[i * 3] = 0; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = 0;
+        sizes[i] = 0;
+        const c = particleColors[Math.floor(Math.random() * particleColors.length)];
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+        particleData.push({ active: false, velocity: new THREE.Vector3(), life: 0 });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    particles = new THREE.Points(geo, new THREE.PointsMaterial({
+        size: 0.12, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending
+    }));
+    scene.add(particles);
+}
+
+function makeTrail() {
+    if (trailPts) scene.remove(trailPts);
+    const count = 100;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { pos[i * 3] = 0; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = 0; }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    trailPts = new THREE.Points(geo, new THREE.PointsMaterial({
+        color: themes[currentTheme].accent, size: 0.06, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending
+    }));
+    scene.add(trailPts);
+}
+
+function emit(count) {
+    let emitted = 0;
+    for (let i = 0; i < particleData.length && emitted < count; i++) {
+        if (!particleData[i].active) {
+            particleData[i].active = true;
+            particleData[i].life = 1.0;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI;
+            const speed = 0.06 + Math.random() * 0.12;
+            particleData[i].velocity.set(
+                Math.sin(phi) * Math.cos(theta) * speed,
+                Math.sin(phi) * Math.sin(theta) * speed,
+                Math.cos(phi) * speed
+            );
+            const pos = particles.geometry.attributes.position.array;
+            pos[i * 3] = 0; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = 0;
+            emitted++;
+        }
+    }
+}
+
+function updateParticles() {
+    const pos = particles.geometry.attributes.position.array;
+    const sizes = particles.geometry.attributes.size.array;
+    for (let i = 0; i < particleData.length; i++) {
+        if (particleData[i].active) {
+            particleData[i].life -= 0.018;
+            if (particleData[i].life <= 0) {
+                particleData[i].active = false;
+                sizes[i] = 0;
+            } else {
+                pos[i * 3] += particleData[i].velocity.x;
+                pos[i * 3 + 1] += particleData[i].velocity.y;
+                pos[i * 3 + 2] += particleData[i].velocity.z;
+                sizes[i] = particleData[i].life * 0.2;
+            }
+        }
+    }
+    particles.geometry.attributes.position.needsUpdate = true;
+    particles.geometry.attributes.size.needsUpdate = true;
+}
+
+function switchTheme(name) {
+    currentTheme = name;
+    const t = themes[name];
+    gsap.to(scene.background, { r: new THREE.Color(t.bg).r, g: new THREE.Color(t.bg).g, b: new THREE.Color(t.bg).b, duration: 1.5 });
+    if (t.fog) {
+        if (!scene.fog) scene.fog = new THREE.Fog(t.fog.color, t.fog.near, t.fog.far);
+        else {
+            gsap.to(scene.fog.color, { r: new THREE.Color(t.fog.color).r, g: new THREE.Color(t.fog.color).g, b: new THREE.Color(t.fog.color).b, duration: 1.5 });
+            scene.fog.near = t.fog.near;
+            scene.fog.far = t.fog.far;
+        }
+    } else {
+        scene.fog = null;
+    }
+    if (gridHelper) gridHelper.material.color.setHex(t.grid);
+    if (starField) starField.material.color.setHex(t.starColor);
+    bars.forEach(b => b.material.emissiveIntensity = t.barEmissive);
+    const c = new THREE.Color(t.accent);
+    if (mainShape) mainShape.material.uniforms.uColor.value = c;
+    if (glowShape) glowShape.material.uniforms.uColor.value = c;
+    if (waveLine) waveLine.material.color.set(t.accent);
+    if (waveLine2) waveLine2.material.color.set(t.accent);
+    if (trailPts) trailPts.material.color.set(t.accent);
+    document.querySelectorAll('.tb').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+}
+
+function switchShape(name) {
+    if (name === currentShape) return;
+    currentShape = name;
+    if (mainShape && glowShape) {
+        gsap.to(mainShape.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, ease: 'power2.in' });
+        gsap.to(glowShape.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, ease: 'power2.in', onComplete: () => {
+            makeShape();
+            mainShape.scale.set(0.01, 0.01, 0.01);
+            glowShape.scale.set(0.01, 0.01, 0.01);
+            gsap.to(mainShape.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)' });
+            const def = shapeDefs[name];
+            gsap.to(glowShape.scale, { x: def.glowScale, y: def.glowScale, z: def.glowScale, duration: 0.6, ease: 'elastic.out(1, 0.5)' });
+        }});
+    } else {
+        makeShape();
+    }
+    document.querySelectorAll('.sb').forEach(b => b.classList.toggle('on', b.dataset.s === name));
+}
+
+function setupAudio(file) {
+    trackName = file.name.replace(/\.[^/.]+$/, '');
+    tne.textContent = trackName;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const arrayBuffer = e.target.result;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioCtx.decodeAudioData(arrayBuffer, function(buffer) {
+            audioBuffer = buffer;
+            initAudioNodes();
+            startPlayback();
+            showVisualizer();
+        }, function(err) { console.error('Decode error:', err); });
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function initAudioNodes() {
+    if (sourceNode) { sourceNode.disconnect(); sourceNode.stop(); }
+    sourceNode = audioCtx.createBufferSource();
+    sourceNode.buffer = audioBuffer;
+    if (!analyser) { analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; }
+    if (!gainNode) { gainNode = audioCtx.createGain(); gainNode.gain.value = 0.7; }
+    sourceNode.connect(analyser);
+    analyser.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+    waveformArray = new Uint8Array(analyser.frequencyBinCount);
+}
+
+function startPlayback() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    sourceNode.start(0);
+    isPlaying = true;
+    startTime = audioCtx.currentTime;
+    pauseTime = 0;
+    pp.classList.remove('paused');
+}
+
+function togglePlayPause() {
+    if (!audioBuffer) return;
+    if (isPlaying) {
+        audioCtx.suspend();
+        isPlaying = false;
+        pauseTime = audioCtx.currentTime - startTime;
+        pp.classList.add('paused');
+    } else {
+        audioCtx.resume();
+        isPlaying = true;
+        startTime = audioCtx.currentTime - pauseTime;
+        pp.classList.remove('paused');
+    }
+}
+
+function showVisualizer() {
+    gsap.to(dz, { opacity: 0, scale: 0.8, duration: 0.6, onComplete: () => dz.style.display = 'none' });
+    gsap.to(tne, { opacity: 1, duration: 1, delay: 0.3 });
+    gsap.to(uo, { opacity: 1, duration: 1, delay: 0.5 });
+    gsap.to(fc, { opacity: 1, duration: 1, delay: 0.7 });
+    gsap.to(pc, { opacity: 1, duration: 1, delay: 0.9 });
+    gsap.to(tc, { opacity: 1, duration: 1, delay: 1.1 });
+    gsap.to(dh, { opacity: 0.5, duration: 1, delay: 1.5 });
+    gsap.to(camera.position, { z: 8, y: 2, duration: 2.5, ease: 'power3.out' });
+    bars.forEach((b, i) => gsap.from(b.scale, { y: 0.01, duration: 0.6, delay: 0.5 + (i / bars.length) * 0.8, ease: 'back.out(1.7)' }));
+    gsap.from(mainShape.scale, { x: 0, y: 0, z: 0, duration: 1.2, delay: 0.5, ease: 'elastic.out(1, 0.5)' });
+    gsap.from(waveLine.scale, { x: 0, y: 0, z: 0, duration: 1, delay: 0.8, ease: 'back.out(1.7)' });
+}
+
+function resetVisualizer() {
+    if (sourceNode) { sourceNode.stop(); sourceNode.disconnect(); }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    analyser = null; audioBuffer = null; gainNode = null;
+    isPlaying = false; beatHistory = [];
+    dz.style.display = 'flex';
+    gsap.to(dz, { opacity: 1, scale: 1, duration: 0.6 });
+    [tne, uo, fc, pc, tc, dh].forEach(el => gsap.to(el, { opacity: 0, duration: 0.4 }));
+    gsap.to(camera.position, { z: 20, y: 2, duration: 2, ease: 'power2.inOut' });
+    bars.forEach(b => b.scale.y = 0.1);
+    if (mainShape) mainShape.scale.set(1, 1, 1);
+    if (glowShape) glowShape.scale.set(1, 1, 1);
+    pb.style.width = '0%';
+    fx.clearRect(0, 0, fc.width, fc.height);
+}
+
+function detectBeat() {
+    if (!dataArray) return false;
+    let bassEnergy = 0;
+    for (let i = 0; i < 8; i++) bassEnergy += dataArray[i];
+    bassEnergy /= 8;
+    beatHistory.push(bassEnergy);
+    if (beatHistory.length > 30) beatHistory.shift();
+    if (beatHistory.length < 30) return false;
+    const average = beatHistory.reduce((a, b) => a + b, 0) / beatHistory.length;
+    return bassEnergy > average * 1.3;
+}
+
+function onBeat() {
+    gsap.to(camera, { fov: 82, duration: 0.08, onUpdate: () => camera.updateProjectionMatrix(), onComplete: () => {
+        gsap.to(camera, { fov: 75, duration: 0.15, onUpdate: () => camera.updateProjectionMatrix() });
+    }});
+    emit(25);
+}
+
+function updateFreqCanvas() {
+    if (!dataArray) return;
+    const w = fc.width = fc.offsetWidth;
+    const h = fc.height = fc.offsetHeight;
+    fx.clearRect(0, 0, w, h);
+    const barCount = 64;
+    const barWidth = w / barCount;
+    for (let i = 0; i < barCount; i++) {
+        const value = dataArray[i * 2] || 0;
+        const barHeight = (value / 255) * h;
+        fx.fillStyle = themes[currentTheme].accent;
+        fx.globalAlpha = 0.7;
+        fx.fillRect(i * barWidth, h - barHeight, barWidth - 1, barHeight);
+    }
+    fx.globalAlpha = 1;
+}
+
+function updateProgress() {
+    if (!audioBuffer || !isPlaying) return;
+    const currentTime = audioCtx.currentTime - startTime;
+    const progress = (currentTime / audioBuffer.duration) * 100;
+    pb.style.width = Math.min(progress, 100) + '%';
+}
+
+function animate() {
+    animId = requestAnimationFrame(animate);
+    elapsed += 0.016;
+    controls.update();
+    if (starField) { starField.rotation.y += 0.0003; starField.rotation.x += 0.0001; }
+    if (analyser && isPlaying) {
+        analyser.getByteFrequencyData(dataArray);
+        analyser.getByteTimeDomainData(waveformArray);
+        let totalEnergy = 0;
+        for (let i = 0; i < dataArray.length; i++) totalEnergy += dataArray[i];
+        const audioLevel = totalEnergy / (dataArray.length * 255);
+        for (let i = 0; i < bars.length; i++) {
+            const value = dataArray[i] || 0;
+            const scaleY = Math.max(0.1, (value / 128) * 5);
+            bars[i].scale.y = scaleY;
+            bars[i].position.y = scaleY / 2;
+        }
+        if (mainShape) {
+            mainShape.material.uniforms.uTime.value = elapsed;
+            mainShape.material.uniforms.uAudio.value = audioLevel;
+            mainShape.rotation.y += 0.008;
+            mainShape.rotation.x += 0.004;
+        }
+        if (glowShape) {
+            glowShape.material.uniforms.uTime.value = elapsed;
+            glowShape.material.uniforms.uAudio.value = audioLevel;
+            glowShape.rotation.y -= 0.005;
+        }
+        let bassAvg = 0;
+        for (let i = 0; i < 10; i++) bassAvg += dataArray[i] || 0;
+        bassAvg /= 10;
+        const shapeScale = 1 + bassAvg * 0.004;
+        if (mainShape) mainShape.scale.setScalar(shapeScale);
+        if (glowShape) {
+            const def = shapeDefs[currentShape];
+            glowShape.scale.setScalar(shapeScale * def.glowScale);
+        }
+        const p1 = waveLine.geometry.attributes.position.array;
+        const p2 = waveLine2.geometry.attributes.position.array;
+        for (let i = 0; i < 128; i++) {
+            const value = waveformArray[i] || 128;
+            const offset = (value / 128 - 1) * 0.6;
+            p1[i * 3 + 1] = offset;
+            p2[i * 3 + 1] = offset * 0.7;
+        }
+        waveLine.geometry.attributes.position.needsUpdate = true;
+        waveLine2.geometry.attributes.position.needsUpdate = true;
+        waveLine.rotation.y += 0.002;
+        waveLine2.rotation.y -= 0.003;
+        if (trailPts) {
+            const tpa = trailPts.geometry.attributes.position.array;
+            for (let i = tpa.length / 3 - 1; i > 0; i--) {
+                tpa[i * 3] = tpa[(i - 1) * 3];
+                tpa[i * 3 + 1] = tpa[(i - 1) * 3 + 1];
+                tpa[i * 3 + 2] = tpa[(i - 1) * 3 + 2];
+            }
+            tpa[0] = mainShape.position.x + Math.sin(elapsed * 2) * 0.3;
+            tpa[1] = mainShape.position.y + Math.cos(elapsed * 1.5) * 0.2;
+            tpa[2] = mainShape.position.z;
+            trailPts.geometry.attributes.position.needsUpdate = true;
+        }
+        if (detectBeat()) onBeat();
+        updateParticles();
+        updateFreqCanvas();
+        updateProgress();
+    } else {
+        if (mainShape) {
+            mainShape.material.uniforms.uTime.value = elapsed;
+            mainShape.material.uniforms.uAudio.value = 0.05 + Math.sin(elapsed) * 0.05;
+            mainShape.rotation.y += 0.003;
+        }
+        if (glowShape) {
+            glowShape.material.uniforms.uTime.value = elapsed;
+            glowShape.material.uniforms.uAudio.value = 0.05 + Math.sin(elapsed) * 0.05;
+        }
+    }
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+}
+
+function onResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+dz.addEventListener('click', () => fi.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.background = 'rgba(0,255,136,0.08)'; });
+dz.addEventListener('dragleave', () => dz.style.background = 'rgba(0,0,0,0.92)');
+dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.style.background = 'rgba(0,0,0,0.92)';
+    if (e.dataTransfer.files.length > 0) setupAudio(e.dataTransfer.files[0]);
+});
+fi.addEventListener('change', e => { if (e.target.files.length > 0) setupAudio(e.target.files[0]); });
+pp.addEventListener('click', togglePlayPause);
+vs.addEventListener('input', e => { if (gainNode) gainNode.gain.value = e.target.value / 100; });
+rb.addEventListener('click', resetVisualizer);
+
+document.querySelectorAll('.tb').forEach(b => {
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); switchTheme(b.dataset.t); });
+});
+document.querySelectorAll('.sb').forEach(b => {
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); switchShape(b.dataset.s); });
+});
+
+document.addEventListener('click', () => { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }, { once: true });
+
+initScene();
+animate();
+</script>
+</body>
+</html>
